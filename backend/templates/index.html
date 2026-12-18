@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OpsPilot AI · 云原生运维</title>
+    <link rel="stylesheet" href="/static/vendor/bootstrap.min.css" />
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <script defer src="/static/vendor/chart.umd.min.js"></script>
+    <script defer src="/static/js/app.js"></script>
+    <script defer src="/static/js/kubernetes.js"></script>
+    <script defer src="/static/js/docker.js"></script>
+    <script defer src="/static/js/diagnosis.js"></script>
+    <script defer src="/static/js/stage8.js"></script>
+  </head>
+  <body>
+    <section id="login-screen">
+      <div class="login-intro">
+        <div class="brand">
+          <span class="brand-mark">O</span> OpsPilot <b>AI</b>
+        </div>
+        <p class="eyebrow">CLOUD NATIVE OPERATIONS</p>
+        <h1>看见运行状态。<br />理解每一次异常。</h1>
+        <p class="intro-copy">
+          从主机指标到集群事件，让每一项运维判断都有真实证据。
+        </p>
+        <div class="intro-line"></div>
+        <p class="muted">Linux Monitoring · Kubernetes · AI Diagnosis</p>
+      </div>
+      <form
+        id="login-form"
+        class="login-card"
+        method="post"
+        action="/api/v1/auth/login"
+      >
+        <p class="eyebrow">WORKSPACE ACCESS</p>
+        <h2>登录运维工作台</h2>
+        <p class="muted mb-4">使用你的项目账号继续</p>
+        <label class="form-label" for="username">用户名</label
+        ><input
+          id="username"
+          name="username"
+          class="form-control mb-3"
+          autocomplete="username"
+          required
+          maxlength="80"
+        /><label class="form-label" for="password">密码</label
+        ><input
+          id="password"
+          name="password"
+          type="password"
+          class="form-control mb-4"
+          autocomplete="current-password"
+          required
+          maxlength="256"
+        /><button class="btn btn-primary w-100" type="submit">
+          进入工作台 →
+        </button>
+        <p id="login-error" class="text-danger mt-3" role="alert"></p>
+      </form>
+    </section>
+    <div id="workspace" hidden>
+      <aside>
+        <div class="brand">
+          <span class="brand-mark">O</span> OpsPilot <b>AI</b>
+        </div>
+        <p class="nav-caption">工作空间</p>
+        <nav id="navigation">
+          <button data-page="overview" class="active">◈　监控总览</button
+          ><button data-page="servers">▤　Linux 服务器</button>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="dot"></span> 真实数据连接<br /><small
+            >OpsPilot AI / 云原生运维</small
+          >
+        </div>
+      </aside>
+      <main>
+        <header>
+          <span
+            >工作空间 <span class="muted"> / </span>
+            <span id="breadcrumb">监控总览</span></span
+          >
+          <div>
+            <span id="current-user"></span
+            ><button id="logout" class="btn btn-sm btn-outline-secondary ms-3">
+              退出登录
+            </button>
+          </div>
+        </header>
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">OPERATIONS OVERVIEW</p>
+            <h1 id="page-title">监控总览</h1>
+            <p id="page-description" class="muted">
+              从实时指标开始，掌握基础设施的每一次变化。
+            </p>
+          </div>
+          <button id="refresh" class="btn btn-outline-secondary">
+            ↻ 刷新数据
+          </button>
+        </div>
+        <div
+          id="error-banner"
+          class="alert alert-danger"
+          role="alert"
+          hidden
+        ></div>
+        <div id="page-content"></div>
+        <footer>
+          <span id="updated">等待数据</span
+          ><span id="refresh-note">每 15 秒刷新 · 所有时间按本地时区显示</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

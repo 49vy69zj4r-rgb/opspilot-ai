@@ -1,0 +1,112 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: opspilot
+      MYSQL_USER: opspilot
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    restart: unless-stopped
+    networks: [internal]
+
+  migrate:
+    build: .
+    command: ["python", "-m", "flask", "--app", "backend.app:create_app", "db", "upgrade"]
+    environment: &app_environment
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+      DATABASE_URL: mysql+pymysql://opspilot:${MYSQL_PASSWORD:?set MYSQL_PASSWORD}@mysql:3306/opspilot
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+      K8S_KUBECONFIG: /run/opspilot/kubeconfig
+      AGENT_TOKENS: ${AGENT_TOKENS:?set AGENT_TOKENS JSON}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DIAGNOSIS_HOURLY_LIMIT: ${DIAGNOSIS_HOURLY_LIMIT:-5}
+      ALERT_CPU_THRESHOLD: ${ALERT_CPU_THRESHOLD:-80}
+      ALERT_MEMORY_THRESHOLD: ${ALERT_MEMORY_THRESHOLD:-85}
+      ALERT_DISK_THRESHOLD: ${ALERT_DISK_THRESHOLD:-90}
+      AGENT_OFFLINE_SECONDS: ${AGENT_OFFLINE_SECONDS:-60}
+      POD_PENDING_SECONDS: ${POD_PENDING_SECONDS:-300}
+      METRIC_RETENTION_DAYS: ${METRIC_RETENTION_DAYS:-7}
+      DOCKER_HOST: ${DOCKER_HOST:-}
+      DOCKER_CA_FILE: /run/opspilot/docker/ca.pem
+      DOCKER_CERT_FILE: /run/opspilot/docker/cert.pem
+      DOCKER_KEY_FILE: /run/opspilot/docker/key.pem
+      DOCKER_ACTIONS_ENABLED: ${DOCKER_ACTIONS_ENABLED:-false}
+      TRUST_PROXY_COUNT: "1"
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [internal]
+
+  app:
+    build: .
+    environment: *app_environment
+    volumes: &app_secrets
+      - ./deploy/secrets/readonly-kubeconfig:/run/opspilot/kubeconfig:ro
+      - ./deploy/secrets/docker:/run/opspilot/docker:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    networks: [internal]
+
+  inspector:
+    build: .
+    command: ["sh", "-c", "while true; do python -m flask --app backend.app:create_app inspect; sleep 300; done"]
+    environment: *app_environment
+    volumes: *app_secrets
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+    networks: [internal]
+
+  nginx:
+    image: nginx:stable
+    ports:
+      - "127.0.0.1:8080:80"
+      - "5443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+    depends_on:
+      app: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    networks: [internal]
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  internal:

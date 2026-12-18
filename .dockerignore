@@ -1,0 +1,15 @@
+.git
+.venv
+work
+outputs
+.env
+.env.*
+__pycache__
+.pytest_cache
+*.pyc
+*.pem
+*.key
+*.crt
+*kubeconfig*
+deploy/secrets
+deploy/certs

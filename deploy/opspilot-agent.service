@@ -1,0 +1,23 @@
+[Unit]
+Description=OpsPilot host metrics agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opspilot-agent
+Group=opspilot-agent
+WorkingDirectory=/opt/opspilot-agent
+ExecStart=/opt/opspilot-agent/.venv/bin/python -m agent.agent --config /etc/opspilot-agent/config.json
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
